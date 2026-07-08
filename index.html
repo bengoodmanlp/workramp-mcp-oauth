@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>WorkRamp MCP — OAuth design pack</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔐</text></svg>">
+<style>
+body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}
+img{max-width:100%}
+
+  :root{
+    --paper:#F5F6FA;
+    --card:#FFFFFF;
+    --ink:#171B23;
+    --body-c:#3D4552;
+    --muted:#6E7787;
+    --line:#E1E5EE;
+    --line-soft:#ECEFF5;
+
+    --brand:#1E4FD8;
+    --brand-bg:#E9EFFC;
+
+    --designed:#177A52;
+    --designed-bg:#E4F3EC;
+
+    --gap:#B04E08;
+    --gap-bg:#FBEDE0;
+
+    --oq:#6D46C9;
+    --oq-bg:#EFEAFB;
+
+    --shadow:0 10px 28px -14px rgba(23,27,35,.16);
+    --font-ui:-apple-system,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --font-mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#12151C;
+      --card:#1B202B;
+      --ink:#EDEFF4;
+      --body-c:#BAC1CE;
+      --muted:#848D9D;
+      --line:#2B3140;
+      --line-soft:#242A37;
+      --brand:#7E9DF2;
+      --brand-bg:#232E4D;
+      --designed:#57C293;
+      --designed-bg:#1B3A2E;
+      --gap:#E9A063;
+      --gap-bg:#3F2B1A;
+      --oq:#AC93E9;
+      --oq-bg:#2E2547;
+      --shadow:0 10px 28px -14px rgba(0,0,0,.5);
+    }
+  }
+  :root[data-theme="light"]{
+    --paper:#F5F6FA; --card:#FFFFFF; --ink:#171B23; --body-c:#3D4552; --muted:#6E7787;
+    --line:#E1E5EE; --line-soft:#ECEFF5;
+    --brand:#1E4FD8; --brand-bg:#E9EFFC;
+    --designed:#177A52; --designed-bg:#E4F3EC;
+    --gap:#B04E08; --gap-bg:#FBEDE0;
+    --oq:#6D46C9; --oq-bg:#EFEAFB;
+    --shadow:0 10px 28px -14px rgba(23,27,35,.16);
+  }
+  :root[data-theme="dark"]{
+    --paper:#12151C; --card:#1B202B; --ink:#EDEFF4; --body-c:#BAC1CE; --muted:#848D9D;
+    --line:#2B3140; --line-soft:#242A37;
+    --brand:#7E9DF2; --brand-bg:#232E4D;
+    --designed:#57C293; --designed-bg:#1B3A2E;
+    --gap:#E9A063; --gap-bg:#3F2B1A;
+    --oq:#AC93E9; --oq-bg:#2E2547;
+    --shadow:0 10px 28px -14px rgba(0,0,0,.5);
+  }
+
+  *{box-sizing:border-box}
+  body{
+    font-family:var(--font-ui);
+    background:var(--paper);
+    color:var(--body-c);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:48px 24px 96px;}
+
+  /* ---------- header ---------- */
+  .eyebrow{
+    font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--brand);margin:0 0 12px;
+  }
+  h1{
+    font-size:30px;line-height:1.2;font-weight:750;letter-spacing:-.015em;
+    color:var(--ink);margin:0 0 14px;text-wrap:balance;
+  }
+  .lede{font-size:15.5px;line-height:1.65;max-width:66ch;margin:0 0 10px;}
+  .lede strong{color:var(--ink);font-weight:600;}
+
+  .sources{
+    display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0;
+  }
+  .source-chip{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:12px;font-weight:600;color:var(--body-c);
+    background:var(--card);border:1px solid var(--line);border-radius:999px;
+    padding:6px 12px;text-decoration:none;
+  }
+  .source-chip:hover{border-color:var(--brand);color:var(--brand);}
+  .source-chip .k{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);font-weight:500;}
+
+  /* ---------- legend + tally ---------- */
+  .keyrow{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;
+    margin:36px 0 0;
+  }
+  .keycard{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:14px 16px;
+  }
+  .keycard .chip{margin-bottom:8px;}
+  .keycard p{font-size:12.5px;line-height:1.5;margin:0;color:var(--muted);}
+  .keycard .count{
+    font-size:22px;font-weight:750;color:var(--ink);
+    font-variant-numeric:tabular-nums;float:right;line-height:1;margin-top:2px;
+  }
+
+  .headline-finding{
+    margin:26px 0 0;padding:16px 20px;border-radius:10px;
+    background:var(--card);border:1px solid var(--line);border-left:3px solid var(--gap);
+    font-size:14px;line-height:1.6;
+  }
+  .headline-finding strong{color:var(--ink);}
+
+  /* ---------- status chips ---------- */
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+    padding:3px 9px;border-radius:999px;white-space:nowrap;
+  }
+  .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;}
+  .chip.designed{color:var(--designed);background:var(--designed-bg);}
+  .chip.specified{color:var(--brand);background:var(--brand-bg);}
+  .chip.gap{color:var(--gap);background:var(--gap-bg);}
+  .chip.oq{color:var(--oq);background:var(--oq-bg);}
+
+  .ref{
+    font-family:var(--font-mono);font-size:10.5px;color:var(--muted);
+    background:var(--line-soft);border-radius:4px;padding:2px 6px;white-space:nowrap;
+  }
+
+  /* ---------- stages ---------- */
+  .stage{
+    display:grid;grid-template-columns:44px 1fr;gap:0 18px;
+    margin-top:52px;position:relative;
+  }
+  .rail{position:relative;}
+  .rail .stagenum{
+    width:34px;height:34px;border-radius:50%;
+    background:var(--ink);color:var(--paper);
+    font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;
+    display:flex;align-items:center;justify-content:center;
+    position:relative;z-index:2;
+  }
+  .rail::after{
+    content:"";position:absolute;top:34px;bottom:-52px;left:16px;width:2px;
+    background:var(--line);
+  }
+  .stage:last-of-type .rail::after{display:none;}
+
+  .stage-head h2{
+    font-size:19px;font-weight:700;letter-spacing:-.01em;color:var(--ink);
+    margin:5px 0 6px;text-wrap:balance;
+  }
+  .stage-head .actor{
+    font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--muted);
+  }
+  .stage-head p{font-size:13.5px;line-height:1.6;margin:0 0 4px;max-width:64ch;}
+
+  .nodes{display:flex;flex-direction:column;gap:12px;margin-top:14px;}
+
+  .node{
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:14px 16px 13px;position:relative;
+    border-left-width:3px;
+  }
+  .node.designed{border-left-color:var(--designed);}
+  .node.specified{border-left-color:var(--brand);}
+  .node.gap{border-left-color:var(--gap);}
+  .node.oq{border-left-color:var(--oq);}
+
+  .node-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
+  .node h3{font-size:14.5px;font-weight:650;color:var(--ink);margin:0;letter-spacing:-.005em;}
+  .node p{font-size:13px;line-height:1.6;margin:0;}
+  .node p + p{margin-top:6px;}
+  .node p strong{color:var(--ink);font-weight:600;}
+  .node code{font-family:var(--font-mono);font-size:.88em;background:var(--line-soft);border-radius:4px;padding:1px 5px;}
+
+  .branches{
+    display:grid;grid-template-columns:1fr 1fr;gap:12px;
+  }
+  @media (max-width:680px){.branches{grid-template-columns:1fr;}}
+  .branch-label{
+    grid-column:1 / -1;
+    font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--muted);margin:4px 0 -4px;
+  }
+
+  .stage-callout{
+    background:var(--gap-bg);
+    border:1px solid transparent;border-radius:10px;
+    padding:13px 16px;font-size:13px;line-height:1.6;color:var(--body-c);
+  }
+  .stage-callout strong{color:var(--gap);}
+
+  /* ---------- consent matrix ---------- */
+  .section-title{
+    font-size:19px;font-weight:700;letter-spacing:-.01em;color:var(--ink);
+    margin:64px 0 6px;
+  }
+  .section-sub{font-size:13.5px;line-height:1.6;margin:0 0 18px;max-width:66ch;}
+
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);}
+  table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px;}
+  th{
+    text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--muted);padding:11px 16px;border-bottom:1px solid var(--line);
+    background:var(--line-soft);
+  }
+  td{
+    padding:12px 16px;border-bottom:1px solid var(--line-soft);vertical-align:top;line-height:1.55;
+  }
+  tr:last-child td{border-bottom:0;}
+  td strong{color:var(--ink);font-weight:600;}
+  td .chip{margin-top:1px;}
+
+  /* ---------- resolved list ---------- */
+  .resolved{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;
+  }
+  .resolved li{
+    list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:12px 15px;font-size:12.5px;line-height:1.55;
+  }
+  .resolved{padding:0;margin:0;}
+  .resolved li strong{color:var(--ink);font-weight:600;display:block;margin-bottom:2px;font-size:13px;}
+
+  /* ---------- gap register ---------- */
+  .gapreg .gid{
+    font-family:var(--font-mono);font-size:11.5px;font-weight:600;color:var(--gap);
+    white-space:nowrap;
+  }
+  .owner{
+    display:inline-block;font-size:11px;font-weight:650;color:var(--body-c);
+    background:var(--line-soft);border-radius:5px;padding:2px 7px;white-space:nowrap;
+  }
+
+  footer{
+    margin-top:64px;padding-top:20px;border-top:1px solid var(--line);
+    font-size:12px;color:var(--muted);line-height:1.6;
+  }
+  a{color:var(--brand);}
+
+
+  .mockup-scope{
+    --ink:#14181F;
+    --slate:#5B6472;
+    --slate-2:#8791A0;
+    --brand:#1E4FD8;
+    --brand-ink:#12328A;
+    --brand-tint:#EAF0FE;
+    --paper:#F4F6FB;
+    --card:#FFFFFF;
+    --line:#E1E5EE;
+    --line-soft:#EDF0F6;
+    --good:#1F8A5B;
+    --font-ui: -apple-system, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  }
+
+  *{ box-sizing:border-box; }
+
+  .page{
+    font-family:var(--font-ui);
+    color:var(--ink);
+    background:var(--paper);
+    min-height:100%;
+    padding:40px 24px 64px;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .intro{
+    max-width:920px;
+    margin:0 auto 32px;
+  }
+  .intro .eyebrow{
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--brand);
+    margin:0 0 10px;
+  }
+  .intro h1{
+    font-size:26px;
+    line-height:1.25;
+    font-weight:700;
+    margin:0 0 10px;
+    text-wrap:balance;
+    letter-spacing:-0.01em;
+  }
+  .intro p{
+    font-size:15px;
+    line-height:1.6;
+    color:var(--slate);
+    margin:0;
+    max-width:65ch;
+  }
+  .intro p + p{ margin-top:8px; }
+  .intro code{
+    font-family:var(--font-mono);
+    font-size:0.9em;
+    background:var(--line-soft);
+    border-radius:4px;
+    padding:1px 5px;
+  }
+
+  .workspace{
+    max-width:920px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns:minmax(0,480px) minmax(260px,1fr);
+    gap:28px;
+    align-items:start;
+  }
+  @media (max-width:760px){
+    .workspace{ grid-template-columns:1fr; }
+  }
+
+  /* ---------- state switcher ---------- */
+  .switcher{
+    display:inline-flex;
+    padding:3px;
+    background:var(--line-soft);
+    border:1px solid var(--line);
+    border-radius:9px;
+    margin-bottom:16px;
+    gap:2px;
+  }
+  .switcher button{
+    font-family:inherit;
+    font-size:13px;
+    font-weight:600;
+    color:var(--slate);
+    background:transparent;
+    border:0;
+    border-radius:7px;
+    padding:7px 12px;
+    cursor:pointer;
+    transition:background-color .15s ease, color .15s ease;
+  }
+  .switcher button:hover{ color:var(--ink); }
+  .switcher button:focus-visible{
+    outline:2px solid var(--brand);
+    outline-offset:2px;
+  }
+  .switcher button[aria-selected="true"]{
+    background:var(--card);
+    color:var(--ink);
+    box-shadow:0 1px 2px rgba(20,24,31,.08);
+  }
+
+  /* ---------- simulated browser popup ---------- */
+  .stage-caption{
+    font-size:12px;
+    color:var(--slate-2);
+    margin:0 0 10px;
+  }
+
+  .popup-frame{
+    position:relative;
+    background:var(--card);
+    border-radius:12px;
+    border:1px solid var(--line);
+    box-shadow:0 12px 32px -12px rgba(20,24,31,.18);
+    overflow:hidden;
+  }
+  .chrome{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 14px;
+    background:#FAFBFD;
+    border-bottom:1px solid var(--line);
+  }
+  .chrome .dots{ display:flex; gap:5px; flex:0 0 auto; }
+  .chrome .dots span{
+    width:8px; height:8px; border-radius:50%;
+    background:#DADFE8;
+    display:block;
+  }
+  .chrome .taburl{
+    flex:1 1 auto;
+    min-width:0;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:5px 10px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--slate);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .chrome .tabtitle{
+    position:absolute;
+    top:-9999px;
+  }
+  .tab-title-readout{
+    font-size:11px;
+    color:var(--slate-2);
+    margin:8px 2px 0;
+  }
+  .tab-title-readout strong{
+    color:var(--ink);
+    font-weight:600;
+    font-family:var(--font-mono);
+    font-size:11px;
+  }
+
+  .consent-body{
+    padding:28px 26px 24px;
+  }
+
+  .brandrow{
+    display:flex;
+    align-items:center;
+    gap:9px;
+    margin-bottom:22px;
+  }
+  .brandmark{
+    font-weight:800;
+    font-size:15px;
+    letter-spacing:-0.01em;
+  }
+  .brandmark .b1{ color:var(--brand); }
+  .brandmark .b2{ color:var(--ink); }
+  .brandrow .sep{
+    width:1px; height:14px; background:var(--line);
+  }
+  .logo-img{
+    height:19px;
+    width:auto;
+    display:block;
+  }
+  .brandrow .clientname{
+    font-size:13px;
+    color:var(--slate);
+    font-weight:500;
+  }
+
+  h1.consent-heading{
+    font-size:19px;
+    line-height:1.35;
+    font-weight:700;
+    margin:0 0 10px;
+    text-wrap:balance;
+    letter-spacing:-0.01em;
+  }
+
+  .tier-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    font-weight:600;
+    padding:5px 10px 5px 8px;
+    border-radius:999px;
+    margin-bottom:16px;
+  }
+  .tier-badge.admin{
+    background:var(--brand);
+    color:#fff;
+  }
+  .tier-badge.learner{
+    background:var(--card);
+    color:var(--slate);
+    border:1px solid var(--line);
+  }
+  .tier-badge.scoped{
+    background:var(--brand-tint);
+    color:var(--brand-ink);
+    border:1px solid var(--brand);
+  }
+  .tier-badge svg{ width:12px; height:12px; flex:0 0 auto; }
+
+  /* ---------- account identity row ---------- */
+  .acct{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--paper);
+    border:1px solid var(--line-soft);
+    border-radius:9px;
+    padding:9px 12px;
+    margin:0 0 18px;
+  }
+  .acct .avatar{
+    width:30px; height:30px; border-radius:50%;
+    background:var(--brand-tint);
+    color:var(--brand-ink);
+    font-size:11.5px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+    flex:0 0 auto;
+  }
+  .acct .acct-meta{
+    flex:1 1 auto; min-width:0;
+    display:flex; flex-direction:column; gap:1px;
+  }
+  .acct .acct-name{
+    font-size:13px; font-weight:600; color:var(--ink);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .acct .acct-sub{
+    font-size:11.5px; color:var(--slate);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .acct .acct-switch{
+    flex:0 0 auto;
+    font-size:12px; font-weight:600;
+    color:var(--brand);
+    text-decoration:underline;
+    text-underline-offset:2px;
+  }
+  .acct .acct-switch:hover{ text-decoration-thickness:2px; }
+  .acct .acct-switch:focus-visible{ outline:2px solid var(--brand); outline-offset:2px; border-radius:2px; }
+
+  p.consent-sub{
+    font-size:13.5px;
+    line-height:1.6;
+    color:var(--slate);
+    margin:0 0 18px;
+  }
+
+  .scope-card{
+    background:var(--paper);
+    border:1px solid var(--line-soft);
+    border-radius:10px;
+    padding:6px 14px;
+    margin-bottom:20px;
+  }
+  .scope-row{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:10px 0;
+  }
+  .scope-row + .scope-row{ border-top:1px solid var(--line-soft); }
+  .scope-row svg{
+    width:16px; height:16px; flex:0 0 auto; margin-top:1px;
+    color:var(--brand);
+  }
+  .scope-row span{
+    font-size:13.5px;
+    line-height:1.5;
+    color:var(--ink);
+  }
+
+  .helprow{
+    margin:0 0 20px;
+  }
+  .helprow a{
+    font-size:12.5px;
+    color:var(--slate);
+    text-decoration:underline;
+    text-underline-offset:2px;
+    text-decoration-color:var(--line);
+  }
+  .helprow a:hover{ color:var(--brand); text-decoration-color:var(--brand); }
+  .helprow a:focus-visible{ outline:2px solid var(--brand); outline-offset:3px; border-radius:2px; }
+
+  .duration-note{
+    font-size:12px;
+    line-height:1.5;
+    color:var(--slate);
+    margin:-8px 0 14px;
+  }
+  .duration-note .tbd{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--brand-ink);
+    background:var(--brand-tint);
+    border-radius:4px;
+    padding:1px 5px;
+    white-space:nowrap;
+  }
+  .btnrow{
+    display:flex;
+    gap:10px;
+  }
+  .btn{
+    font-family:inherit;
+    font-size:14px;
+    font-weight:600;
+    padding:10px 18px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:opacity .15s ease, background-color .15s ease;
+    border:1px solid transparent;
+  }
+  .btn:focus-visible{ outline:2px solid var(--brand-ink); outline-offset:2px; }
+  .btn-primary{
+    background:var(--brand);
+    color:#fff;
+    border-color:var(--brand);
+  }
+  .btn-primary:hover{ background:var(--brand-ink); border-color:var(--brand-ink); }
+  .btn-secondary{
+    background:transparent;
+    color:var(--slate);
+    border-color:var(--line);
+  }
+  .btn-secondary:hover{ color:var(--ink); border-color:var(--slate-2); }
+  .btn:disabled{ opacity:.55; cursor:default; }
+
+  .status-line{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:13px;
+    color:var(--slate);
+    margin-top:14px;
+    min-height:18px;
+  }
+  .status-line[hidden]{ display:none; }
+  .spinner{
+    width:13px; height:13px;
+    border-radius:50%;
+    border:2px solid var(--line);
+    border-top-color:var(--brand);
+    animation:spin .7s linear infinite;
+    flex:0 0 auto;
+  }
+  @media (prefers-reduced-motion:reduce){
+    .spinner{ animation:none; border-top-color:var(--line); }
+  }
+  .status-line.done svg{ color:var(--good); width:14px; height:14px; }
+  .status-line.failed{ color:var(--ink); }
+  .status-line .retry{
+    font-family:inherit; font-size:12.5px; font-weight:600;
+    color:var(--brand); background:transparent;
+    border:1px solid var(--line); border-radius:6px;
+    padding:3px 10px; cursor:pointer; margin-left:2px;
+  }
+  .status-line .retry:hover{ border-color:var(--brand); }
+  .status-line .retry:focus-visible{ outline:2px solid var(--brand); outline-offset:2px; }
+  .demo-controls{
+    font-size:11px; color:var(--slate-2); margin:8px 2px 0;
+  }
+  .demo-controls a{ color:var(--slate); text-decoration:underline; text-underline-offset:2px; }
+  .demo-controls a:hover{ color:var(--brand); }
+
+  /* ---------- blocked / no-access state ---------- */
+  .blocked-icon{
+    width:40px; height:40px;
+    border-radius:10px;
+    background:var(--line-soft);
+    display:flex; align-items:center; justify-content:center;
+    margin-bottom:16px;
+    color:var(--slate-2);
+  }
+  .blocked-icon svg{ width:20px; height:20px; }
+  .blocked-actions{ display:flex; gap:10px; flex-wrap:wrap; }
+
+  /* ---------- annotation rail ---------- */
+  .annotations{ padding-top:44px; }
+  .annotations h2{
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--slate-2);
+    margin:0 0 14px;
+  }
+  .annotations ol{
+    list-style:none;
+    margin:0; padding:0;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  .annotations li{
+    display:flex;
+    gap:10px;
+    font-size:13px;
+    line-height:1.55;
+    color:var(--slate);
+  }
+  .annotations li .num{
+    flex:0 0 auto;
+    width:19px; height:19px;
+    border-radius:50%;
+    background:var(--card);
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-size:11px;
+    font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+    margin-top:1px;
+  }
+  .annotations li strong{ color:var(--ink); font-weight:600; }
+  .annotations li .tag{
+    display:inline-block;
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--brand);
+    background:var(--brand-tint);
+    padding:1px 5px;
+    border-radius:4px;
+    margin-left:4px;
+  }
+  .annotations li[data-only]{ opacity:.55; }
+  .annotations li[data-only].is-active{ opacity:1; }
+
+  /* on-mockup markers */
+  .marker{
+    position:absolute;
+    width:18px; height:18px;
+    border-radius:50%;
+    background:var(--ink);
+    color:#fff;
+    font-size:10px;
+    font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 0 3px var(--card);
+    z-index:5;
+  }
+  .anchor{ position:relative; }
+
+  [data-panel]{ display:none; }
+  [data-panel].is-visible{ display:block; }
+
+  .mockup-scope .page{ border:1px solid #E1E5EE; border-radius:14px; }
+
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+
+  <p class="eyebrow">WORK-6823 · WorkRamp MCP · Authentication journey</p>
+  <h1>What actually happens when a user connects Claude to WorkRamp</h1>
+  <p class="lede"><strong>Updated 8 July after consent mockup v2:</strong> N1 (identity row) resolved, G6 partially resolved (Manager state), and the authorize-failure branch designed — see the register. The full OAuth journey mapped end to end, with every moment scored against two sources: <strong>what the PRD specifies</strong> (§5, Authentication Design) and <strong>what we've designed</strong> (the three-state consent mockup). The colour on each card tells you whether that moment is designed, specified-but-undesigned, an outright gap, or blocked on an open question.</p>
+
+  <div class="sources">
+    <a class="source-chip" href="https://docs.google.com/document/d/1Ro9a5Gt42PXLvfnHLiPpE8mUG1d6vgFxqf-8ik2P1S8/edit" target="_blank" rel="noopener"><span class="k">SRC</span> PRD — WorkRamp MCP Server (June 2026)</a>
+    <a class="source-chip" href="#consent" target="_blank" rel="noopener"><span class="k">SRC</span> Consent screen mockup (3 states)</a>
+    <a class="source-chip" href="https://learningpool.atlassian.net/browse/WORK-6823" target="_blank" rel="noopener"><span class="k">SRC</span> WORK-6823 + open questions to Jonathan</a>
+  </div>
+
+  <div class="keyrow" role="list">
+    <div class="keycard" role="listitem">
+      <span class="count">5</span>
+      <span class="chip designed">Designed</span>
+      <p>Exists as a designed state in the consent mockup.</p>
+    </div>
+    <div class="keycard" role="listitem">
+      <span class="count">6</span>
+      <span class="chip specified">Specified</span>
+      <p>The PRD describes the behaviour; no design exists yet.</p>
+    </div>
+    <div class="keycard" role="listitem">
+      <span class="count">9</span>
+      <span class="chip gap">Gap</span>
+      <p>Neither the PRD nor any design covers this moment.</p>
+    </div>
+    <div class="keycard" role="listitem">
+      <span class="count">2</span>
+      <span class="chip oq">Blocked · OQ</span>
+      <p>Can't be resolved until a PRD open question is answered.</p>
+    </div>
+  </div>
+
+  <div class="headline-finding">
+    <strong>The headline:</strong> all four designed moments sit inside a single screen — consent. Everything the user passes through <em>before</em> it (tenant routing, login, SSO handoff) and <em>after</em> it (returning to Claude, first tool call, expiry a year later) is currently unmapped. The consent screen is a well-lit room in an unlit corridor.
+  </div>
+
+  
+  <h2 class="section-title" id="consent" style="margin-top:56px;">The consent screen &mdash; interactive mockup (v2)</h2>
+  <p class="section-sub">The one screen WorkRamp owns, in its current revision: four states, account identity row, duration/disconnect slot, and a designed failure branch. Switch states and click Authorize/Deny &mdash; it behaves. Reviewed by the UX Content and Design Critic agents; deferred items are listed in its annotation rail and the gap register below.</p>
+  <div class="mockup-scope">
+
+
+<div class="page">
+
+  <div class="intro">
+    <p class="eyebrow">Mockup v2 &middot; WORK-6823 &middot; not final visual design</p>
+    <h1>OAuth consent screen &mdash; the one screen WorkRamp owns</h1>
+    <p>A working preview of the branded, content-driven consent screen. One template, four states &mdash; switch below to see how the same screen carries very different stakes.</p>
+    <p><strong>New in v2</strong> (from the <a href="#journey">OAuth journey map</a>): an account identity row on every state so the user can see <em>who</em> is granting before they authorize (finding N1), and a Manager state for scoped permissions that neither the Admin nor Learner copy described honestly (G6).</p>
+    <p>Colour, wordmark and exact copy are placeholders pending the Design System Team's logo decision and a naming/content pass &mdash; the <em>structure</em> is what this mockup is testing.</p>
+  </div>
+
+  <div class="workspace">
+    <div>
+      <div class="switcher" role="tablist" aria-label="Preview state">
+        <button type="button" role="tab" aria-selected="true" data-state="admin">Admin</button>
+        <button type="button" role="tab" aria-selected="false" data-state="manager">Manager</button>
+        <button type="button" role="tab" aria-selected="false" data-state="learner">Learner</button>
+        <button type="button" role="tab" aria-selected="false" data-state="blocked">No&nbsp;access</button>
+      </div>
+
+      <p class="stage-caption">Simulated AI-client OAuth popup, ~440px wide &mdash; the realistic size this actually renders inside</p>
+
+      <div class="popup-frame">
+        <div class="chrome">
+          <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="taburl">app.workramp.com/auth/oauth/authorize</div>
+        </div>
+
+        <div class="consent-body">
+
+          <!-- ADMIN STATE -->
+          <div data-panel="admin" class="is-visible">
+            <div class="brandrow anchor">
+              <span class="marker" style="top:-10px; left:-10px;">3</span>
+              <img class="logo-img" alt="WorkRamp" src="data:image/png;base64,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" />
+              <span class="sep"></span>
+              <span class="clientname">Connecting Claude</span>
+            </div>
+
+            <div class="acct anchor">
+              <span class="marker" style="top:-10px; left:-10px;">10</span>
+              <div class="avatar" aria-hidden="true">PS</div>
+              <div class="acct-meta">
+                <span class="acct-name">Priya Sharma</span>
+                <span class="acct-sub">Admin &middot; priya.sharma@acme.com &middot; Acme Corp</span>
+              </div>
+              <a class="acct-switch" href="#">Not you?</a>
+            </div>
+
+            <div class="anchor">
+              <span class="marker" style="top:-10px; left:-10px;">1</span>
+              <h1 class="consent-heading">You're about to give Claude standing access to your entire organization</h1>
+            </div>
+
+            <div class="anchor" style="display:inline-block;">
+              <span class="marker" style="top:-10px; left:-10px;">2</span>
+              <span class="tier-badge admin">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2l6 3v5c0 4.2-2.6 7.4-6 8-3.4-.6-6-3.8-6-8V5l6-3z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                Admin &middot; org-wide access
+              </span>
+            </div>
+
+            <p class="consent-sub">Claude will be able to act as you &mdash; viewing and changing data for every person in your organization, not just your own.</p>
+            <p class="consent-sub" style="margin-bottom:10px;">Specifically, it will be able to:</p>
+
+            <div class="anchor">
+              <span class="marker" style="top:-10px; left:-10px;">5</span>
+              <div class="scope-card">
+                <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 16v-.5A4.5 4.5 0 0 1 9 11h2a4.5 4.5 0 0 1 4.5 4.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>View, invite, update and deactivate users</span></div>
+                <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="7" cy="7.2" r="2.5" stroke="currentColor" stroke-width="1.4"/><circle cx="13.3" cy="7.6" r="2.1" stroke="currentColor" stroke-width="1.4"/><path d="M2.8 15.3v-.3a4 4 0 0 1 4-3.7h.3a4 4 0 0 1 3.3 1.8M11.2 15.3v-.2a3.3 3.3 0 0 1 3-3.2 3.3 3.3 0 0 1 3 1.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>Add or remove people from groups</span></div>
+                <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>View, create, update and assign Guides and Paths, including bulk assignment</span></div>
+                <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L10 3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span>View and award certifications</span></div>
+                <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="3.5" y="7" width="13" height="9" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 7V5.5a3.5 3.5 0 1 1 7 0V7" stroke="currentColor" stroke-width="1.5"/></svg><span>Create and delete webhooks and API access tokens</span></div>
+                <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 3.5h7l3 3V16a.6.6 0 0 1-.6.6H5.6a.6.6 0 0 1-.6-.6V4.1a.6.6 0 0 1 .6-.6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 9h6M7 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>View every Guide in your organization, including drafts and archived ones</span></div>
+              </div>
+            </div>
+
+            <div class="helprow anchor">
+              <span class="marker" style="top:-8px; left:-10px;">6</span>
+              <a href="#">See what this connection can and can't do yet</a>
+            </div>
+
+            <div class="anchor">
+              <span class="marker" style="top:-10px; left:-10px;">7</span>
+              <p class="duration-note">Stays connected until <span class="tbd">duration &mdash; pending OQ4</span>. Disconnect any time from <span class="tbd">surface &mdash; pending G10</span>.</p>
+
+            <div class="btnrow">
+                <button class="btn btn-primary" type="button" data-action="authorize">Authorize</button>
+                <button class="btn btn-secondary" type="button" data-action="deny">Deny</button>
+              </div>
+            </div>
+            <div class="status-line" role="status" aria-live="polite" tabindex="-1" hidden></div>
+          </div>
+
+          <!-- MANAGER / SCOPED STATE -->
+          <div data-panel="manager">
+            <div class="brandrow">
+              <img class="logo-img" alt="WorkRamp" data-clone-logo />
+              <span class="sep"></span>
+              <span class="clientname">Connecting Claude</span>
+            </div>
+
+            <div class="acct">
+              <div class="avatar" aria-hidden="true">MB</div>
+              <div class="acct-meta">
+                <span class="acct-name">Marcus Bell</span>
+                <span class="acct-sub">Manager &middot; marcus.bell@acme.com &middot; Acme Corp</span>
+              </div>
+              <a class="acct-switch" href="#">Not you?</a>
+            </div>
+
+            <div class="anchor">
+              <span class="marker" style="top:-10px; left:-10px;">11</span>
+              <h1 class="consent-heading">You're about to give Claude standing access to everything you manage</h1>
+            </div>
+
+            <span class="tier-badge scoped">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="7" cy="7.2" r="2.5" stroke="currentColor" stroke-width="1.4"/><circle cx="13.3" cy="7.6" r="2.1" stroke="currentColor" stroke-width="1.4"/><path d="M2.8 15.3v-.3a4 4 0 0 1 4-3.7h.3a4 4 0 0 1 3.3 1.8M11.2 15.3v-.2a3.3 3.3 0 0 1 3-3.2 3.3 3.3 0 0 1 3 1.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              Manager &middot; the people you manage
+            </span>
+
+            <p class="consent-sub">Claude will be able to act as you &mdash; viewing and changing data for the people you manage. It can never do more than you can do yourself.</p>
+            <p class="consent-sub" style="margin-bottom:10px;">Specifically, it will be able to:</p>
+
+            <div class="scope-card">
+              <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 16v-.5A4.5 4.5 0 0 1 9 11h2a4.5 4.5 0 0 1 4.5 4.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>View and update the people you manage</span></div>
+              <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Assign Guides and Paths to them, and view their progress</span></div>
+              <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L10 3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span>View their certifications, including ones expiring soon</span></div>
+              <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 3.5h7l3 3V16a.6.6 0 0 1-.6.6H5.6a.6.6 0 0 1-.6-.6V4.1a.6.6 0 0 1 .6-.6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 9h6M7 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>View published Guides available to you</span></div>
+            </div>
+
+            <div class="helprow"><a href="#">See what this connection can and can't do yet</a></div>
+
+            <p class="duration-note">Stays connected until <span class="tbd">duration &mdash; pending OQ4</span>. Disconnect any time from <span class="tbd">surface &mdash; pending G10</span>.</p>
+
+            <div class="btnrow">
+              <button class="btn btn-primary" type="button" data-action="authorize">Authorize</button>
+              <button class="btn btn-secondary" type="button" data-action="deny">Deny</button>
+            </div>
+            <div class="status-line" role="status" aria-live="polite" tabindex="-1" hidden></div>
+          </div>
+
+          <!-- LEARNER STATE -->
+          <div data-panel="learner">
+            <div class="brandrow">
+              <img class="logo-img" alt="WorkRamp" src="data:image/png;base64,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" />
+              <span class="sep"></span>
+              <span class="clientname">Connecting Claude</span>
+            </div>
+            <div class="acct">
+              <div class="avatar" aria-hidden="true">JO</div>
+              <div class="acct-meta">
+                <span class="acct-name">Jordan Okafor</span>
+                <span class="acct-sub">Learner &middot; jordan.okafor@acme.com &middot; Acme Corp</span>
+              </div>
+              <a class="acct-switch" href="#">Not you?</a>
+            </div>
+            <h1 class="consent-heading">You're giving Claude standing access to your own training record</h1>
+            <span class="tier-badge learner">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 16v-.5A4.5 4.5 0 0 1 9 11h2a4.5 4.5 0 0 1 4.5 4.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              Personal access &middot; your data only
+            </span>
+            <p class="consent-sub">Claude will be able to view your own assignments, progress and the Guides you've been assigned &mdash; nothing belonging to anyone else.</p>
+            <p class="consent-sub" style="margin-bottom:10px;">Specifically, it will be able to:</p>
+            <div class="scope-card">
+              <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>View your assigned Guides, and your progress on them</span></div>
+              <div class="scope-row"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 3.5h7l3 3V16a.6.6 0 0 1-.6.6H5.6a.6.6 0 0 1-.6-.6V4.1a.6.6 0 0 1 .6-.6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 9h6M7 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>View the content of Guides you've been assigned &mdash; published versions only</span></div>
+            </div>
+            <div class="helprow"><a href="#">See what this connection can and can't do yet</a></div>
+            <p class="duration-note">Stays connected until <span class="tbd">duration &mdash; pending OQ4</span>. Disconnect any time from <span class="tbd">surface &mdash; pending G10</span>.</p>
+
+            <div class="btnrow">
+              <button class="btn btn-primary" type="button" data-action="authorize">Authorize</button>
+              <button class="btn btn-secondary" type="button" data-action="deny">Deny</button>
+            </div>
+            <div class="status-line" role="status" aria-live="polite" tabindex="-1" hidden></div>
+          </div>
+
+          <!-- BLOCKED / NO ACCESS STATE -->
+          <div data-panel="blocked">
+            <div class="brandrow">
+              <img class="logo-img" alt="WorkRamp" src="data:image/png;base64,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" />
+              <span class="sep"></span>
+              <span class="clientname">Connecting Claude</span>
+            </div>
+            <div class="acct">
+              <div class="avatar" aria-hidden="true">SR</div>
+              <div class="acct-meta">
+                <span class="acct-name">Sam Reyes</span>
+                <span class="acct-sub">sam.reyes@acme.com &middot; Acme Corp</span>
+              </div>
+              <a class="acct-switch" href="#">Not you?</a>
+            </div>
+            <div class="anchor">
+              <span class="marker" style="top:-10px; left:-10px;">8</span>
+              <div class="blocked-icon">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="4" y="8.5" width="12" height="8" rx="1.4" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v1" stroke="currentColor" stroke-width="1.5"/><path d="M3 3l14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <h1 class="consent-heading">You can't connect Claude to WorkRamp yet</h1>
+              <p class="consent-sub">An admin needs to turn this on for your account before you can connect an AI assistant like Claude to WorkRamp. If you think you should already have access, ask them to check Setup&nbsp;&gt;&nbsp;Roles.</p>
+              <div class="blocked-actions">
+                <a class="btn btn-primary" style="text-decoration:none; display:inline-block;" href="mailto:it@acme.com?subject=Request%20to%20connect%20Claude%20to%20WorkRamp">Email your admin</a>
+                <a class="btn btn-secondary" style="text-decoration:none; display:inline-block;" href="#">See what this connection is for</a>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <p class="tab-title-readout">Browser tab title for this state: <strong data-title-readout>Authorize WorkRamp access</strong></p>
+      <p class="demo-controls">Demo: <a href="#" data-demo-fail>preview the authorize-failure state</a> &mdash; buttons re-enable, the failure is named, and retry is one click.</p>
+    </div>
+
+    <div class="annotations">
+      <h2>What this mockup is testing</h2>
+      <ol>
+        <li data-panel-for="admin,manager,learner"><span class="num">1</span><span><strong>Tier stated in the heading itself</strong>, not left to be inferred from list length.<span class="tag">Critique&nbsp;#1</span></span></li>
+        <li data-panel-for="admin,manager,learner"><span class="num">2</span><span><strong>Badge weight escalates for Admin</strong> (solid fill) vs Learner (outline) &mdash; using neutral/brand colour, not danger or warning.<span class="tag">Steward</span></span></li>
+        <li data-panel-for="admin"><span class="num">3</span><span><strong>WorkRamp's own brand colour always shows here</strong>, regardless of which customer enterprise is connecting &mdash; deliberately not themed by <code>EnterpriseColorProvider</code>.<span class="tag">Open&nbsp;Q</span></span></li>
+        <li><span class="num">4</span><span><strong>Card boundary</strong> gives the panel a visible trust edge instead of floating on a bare page.<span class="tag">Steward</span></span></li>
+        <li data-panel-for="admin"><span class="num">5</span><span><strong>Scope list as icon rows</strong> in a bounded card, not a raw bulleted list &mdash; scales cleanly whether it's 2 lines or 6.<span class="tag">Steward</span></span></li>
+        <li data-panel-for="admin,manager,learner"><span class="num">6</span><span><strong>Low-emphasis link out</strong> to the Getting Started guide, so a hesitant reader can check before authorizing without it competing with Authorize/Deny.<span class="tag">Critique&nbsp;#3</span></span></li>
+        <li data-panel-for="admin,manager,learner"><span class="num">7</span><span><strong>Click Authorize</strong> to see the fix for the double-submit gap &mdash; buttons disable immediately and show a pending state before redirecting.<span class="tag">Critique&nbsp;#4</span></span></li>
+        <li data-panel-for="blocked" class="is-active"><span class="num">8</span><span><strong>No-access is its own designed state</strong> (E1) &mdash; blocked before consent, with a real next step &mdash; not an empty consent screen with nothing to agree to (E2).<span class="tag">Critical</span></span></li>
+        <li><span class="num">9</span><span><strong>Tab title changes per state</strong> (see below the mockup) &mdash; the only cheap orientation cue across this flow for screen reader users.<span class="tag">A11y&nbsp;#2</span></span></li>
+        <li><span class="num">10</span><span><strong>Account identity row on every state</strong> &mdash; who is granting (name, email, enterprise, role) with a &ldquo;Not you?&rdquo; switch, so a stale browser session can't silently bind the wrong person to a 1-year token.<span class="tag">Flow&nbsp;map&nbsp;N1</span></span></li>
+        <li data-panel-for="manager"><span class="num">11</span><span><strong>Manager state for scoped permissions</strong> &mdash; heading and scope rows derived from what the user can actually reach (&ldquo;everything you manage&rdquo;), because &ldquo;entire organisation&rdquo; over-claims and &ldquo;your data only&rdquo; under-claims for this user. Copy should be generated from effective permissions, not a fixed role label. Label pending a terminology ruling &mdash; the internal role is <code>Mentor</code>; confirm the user-facing product term before this ships.<span class="tag">Flow&nbsp;map&nbsp;G6</span></span></li>
+        <li><span class="num">12</span><span><strong>Super Admin is deliberately not designed yet</strong> &mdash; whether super admins (cross-enterprise, impersonation) can connect at all is an unresolved policy question, so no state exists to legitimise it.<span class="tag">Open&nbsp;Q&nbsp;&middot;&nbsp;N4</span></span></li>
+        <li data-panel-for="admin,manager,learner"><span class="num">13</span><span><strong>Duration &amp; disconnect slot above the buttons</strong> &mdash; the two facts a once-a-year user can't infer. Placeholder chips until OQ4 (lifetime) and G10 (revocation surface) resolve; do not ship pointing at a surface that doesn't exist.<span class="tag">Critic&nbsp;F1</span></span></li>
+        <li data-panel-for="admin,manager,learner"><span class="num">14</span><span><strong>Authorize now has a failure branch</strong> (demo link below the mockup) &mdash; buttons re-enable, the failure is named, retry is one click. Status line is an <code>aria-live</code> region and takes focus when buttons disable.<span class="tag">Critic&nbsp;F9/F11</span></span></li>
+        <li><span class="num">15</span><span><strong>Deferred, deliberately</strong> &mdash; grouping the admin scope card by change-vs-view (critic and content agents disagree; needs a decision), a least-privilege &ldquo;connect with personal access only&rdquo; option for admins (blocked on OQ3), &ldquo;Not you?&rdquo; behaviour spec (blocked on N6/G3), and a 440&times;600 fold test with sticky buttons if needed.<span class="tag">Open</span></span></li>
+      </ol>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var TITLES = {
+    admin: 'Authorize WorkRamp access',
+    manager: 'Authorize WorkRamp access',
+    learner: 'Authorize WorkRamp access',
+    blocked: 'Can\'t connect to WorkRamp yet'
+  };
+
+  var srcLogo = document.querySelector('[data-panel="admin"] .logo-img');
+  document.querySelectorAll('[data-clone-logo]').forEach(function(img){
+    if(srcLogo) img.src = srcLogo.src;
+  });
+
+  var tabs = document.querySelectorAll('.switcher button');
+  var panels = document.querySelectorAll('[data-panel]');
+  var titleReadout = document.querySelector('[data-title-readout]');
+  var annotationItems = document.querySelectorAll('.annotations li');
+
+  function setState(state){
+    tabs.forEach(function(t){ t.setAttribute('aria-selected', t.dataset.state === state ? 'true' : 'false'); });
+    panels.forEach(function(p){ p.classList.toggle('is-visible', p.dataset.panel === state); });
+    titleReadout.textContent = TITLES[state];
+    annotationItems.forEach(function(li){
+      var applies = li.getAttribute('data-panel-for');
+      if(!applies){ li.classList.remove('is-active'); li.removeAttribute('data-only'); return; }
+      var list = applies.split(',');
+      li.setAttribute('data-only','');
+      li.classList.toggle('is-active', list.indexOf(state) !== -1);
+    });
+  }
+
+  tabs.forEach(function(t){
+    t.addEventListener('click', function(){ setState(t.dataset.state); });
+  });
+
+  document.querySelectorAll('[data-action="authorize"]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var body = btn.closest('.consent-body') || btn.closest('[data-panel]');
+      var row = btn.parentElement;
+      var status = row.parentElement.querySelector('.status-line');
+      var denyBtn = row.querySelector('[data-action="deny"]');
+      btn.disabled = true;
+      if(denyBtn) denyBtn.disabled = true;
+      if(status){
+        status.hidden = false;
+        status.classList.remove('done','failed');
+        status.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Connecting to Claude&hellip;</span>';
+        status.focus();
+        setTimeout(function(){
+          status.classList.add('done');
+          status.innerHTML = '<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10.5l3.5 3.5L16 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Redirecting you back to Claude&hellip;</span>';
+        }, 900);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-action="deny"]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var row = btn.parentElement;
+      var status = row.parentElement.querySelector('.status-line');
+      var authBtn = row.querySelector('[data-action="authorize"]');
+      btn.disabled = true;
+      if(authBtn) authBtn.disabled = true;
+      if(status){
+        status.hidden = false;
+        status.classList.remove('done','failed');
+        status.innerHTML = '<span>Nothing was granted. Taking you back to Claude&hellip;</span>';
+        status.focus();
+      }
+    });
+  });
+
+  function showFailure(){
+    var panel = document.querySelector('[data-panel].is-visible');
+    if(!panel) return;
+    var status = panel.querySelector('.status-line');
+    var authBtn = panel.querySelector('[data-action="authorize"]');
+    var denyBtn = panel.querySelector('[data-action="deny"]');
+    if(!status || !authBtn) return;
+    authBtn.disabled = false;
+    if(denyBtn) denyBtn.disabled = false;
+    status.hidden = false;
+    status.classList.remove('done');
+    status.classList.add('failed');
+    status.innerHTML = '<span>Couldn\u2019t finish connecting &mdash; your session may have timed out.</span><button type="button" class="retry">Try again</button>';
+    status.focus();
+    var retry = status.querySelector('.retry');
+    if(retry) retry.addEventListener('click', function(){
+      status.classList.remove('failed');
+      status.hidden = true;
+      status.innerHTML = '';
+      authBtn.focus();
+    });
+  }
+  document.querySelectorAll('[data-demo-fail]').forEach(function(a){
+    a.addEventListener('click', function(e){ e.preventDefault(); showFailure(); });
+  });
+
+  setState('admin');
+})();
+</script>
+
+  </div>
+
+  <h2 class="section-title" id="journey" style="margin-top:64px;">The journey, end to end</h2>
+
+  <!-- ================= STAGE 0 ================= -->
+  <div class="stage">
+    <div class="rail"><div class="stagenum">0</div></div>
+    <div>
+      <div class="stage-head">
+        <span class="actor">In the AI client — before WorkRamp owns anything</span>
+        <h2>The user adds WorkRamp to Claude</h2>
+        <p>This stage happens entirely in Claude (or Cursor). We don't control the UI, but we control the instructions that get the user here — this is Getting Started guide territory.</p>
+      </div>
+      <div class="nodes">
+        <div class="node specified">
+          <div class="node-top"><span class="chip specified">Specified</span><h3>User discovers and adds the WorkRamp MCP server</h3><span class="ref">PRD §5.1 · step 1</span><span class="ref">OQ2</span></div>
+          <p>Via Claude's connector settings (web) or config (Desktop/Code). <strong>How they discover it depends on OQ2</strong> — self-hosted under a workramp.com URL means the guide must hand them the URL; MCP marketplace listing means they search for it. Different guide, different first screen.</p>
+        </div>
+        <div class="node specified">
+          <div class="node-top"><span class="chip specified">Specified</span><h3>Client opens the browser to WorkRamp's authorize endpoint</h3><span class="ref">PRD §5.1 · step 2</span></div>
+          <p>The client opens <code>app.workramp.com/auth/oauth/authorize</code> with a PKCE code challenge. From here the user is in a browser popup/tab, out of the client's hands — and the popup context is where every screen after this has to live (~440px wide, per the mockup's framing).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= STAGE 1 ================= -->
+  <div class="stage">
+    <div class="rail"><div class="stagenum">1</div></div>
+    <div>
+      <div class="stage-head">
+        <span class="actor">Browser · WorkRamp</span>
+        <h2>Arrival: which enterprise, and is there a session?</h2>
+        <p>The PRD's flow text jumps straight from "the client opens the authorize URL" to "the login page loads". Two things have to happen in between, and neither is written down.</p>
+      </div>
+      <div class="nodes">
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>Tenant resolution — which enterprise is this?</h3></div>
+          <p>WorkRamp is multi-tenant with per-enterprise subdomains (e.g. <code>learningpool.app.workramp.com</code>), and SSO config lives per enterprise. The PRD uses the generic <code>app.workramp.com</code>. Either the connector URL carries the tenant, or the user must be asked (email / workspace lookup) before WorkRamp knows whether to show a password field or bounce them to Okta. <strong>Undefined in both sources</strong> — and it's the first screen an unauthenticated user would actually see.</p>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>Session check — the fork this whole map hangs on</h3></div>
+          <p>Already logged in to WorkRamp in this browser → skip to consent (Stage 3). No session → the login journey (Stage 2). Standard Doorkeeper behaviour, but <strong>stated nowhere</strong> — worth one line in the PRD so the logged-in fast path is deliberate, not accidental. Most admins on their work machine will take the fast path; most first-time learners won't.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= STAGE 2 ================= -->
+  <div class="stage">
+    <div class="rail"><div class="stagenum">2</div></div>
+    <div>
+      <div class="stage-head">
+        <span class="actor">Browser · WorkRamp or the IdP</span>
+        <h2>The login journey — for the user who isn't logged in</h2>
+        <p>Entirely undesigned. The PRD names the mechanics; nobody has looked at what the existing login surfaces feel like inside a ~440px OAuth popup that opened out of nowhere from Claude.</p>
+      </div>
+      <div class="nodes">
+        <div class="branches">
+          <div class="branch-label">Two paths, decided by the enterprise's config</div>
+          <div class="node specified">
+            <div class="node-top"><span class="chip specified">Specified</span><h3>Path A — SSO enterprise</h3><span class="ref">PRD §5.1 · steps 3–4</span></div>
+            <p>Auto-redirect to the IdP (Okta, Azure AD, Google Workspace), IdP login + MFA, redirect back. Mechanically "transparent" per the PRD — but the user clicked a button in Claude and is now staring at an Okta screen. <strong>No design for the context handoff</strong> in either direction.</p>
+          </div>
+          <div class="node specified">
+            <div class="node-top"><span class="chip specified">Specified</span><h3>Path B — username &amp; password</h3><span class="ref">PRD §5.1 · step 4</span></div>
+            <p>Presumably the existing WorkRamp login page, reused. Unverified: does it render sanely at popup width, and does it carry any signal of <em>why</em> the user is logging in ("to connect Claude") rather than looking like a normal sign-in?</p>
+          </div>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>Forgot password / can't log in — mid-flow</h3></div>
+          <p>Password reset is an email round-trip. Does the reset link return the user to the <em>authorize</em> flow, or dump them at a normal WorkRamp dashboard with the Claude connection silently abandoned? Nobody has traced it. Likely answer today: the flow dies and the user has to start over from Claude.</p>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>Login failures: IdP errors, timeouts, wrong account</h3></div>
+          <p>IdP outage, user signs in with a personal Google account instead of their work one, session expires mid-flow. Each currently falls back to whatever the platform default error is — inside a popup Claude is still waiting on.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= STAGE 3 ================= -->
+  <div class="stage">
+    <div class="rail"><div class="stagenum">3</div></div>
+    <div>
+      <div class="stage-head">
+        <span class="actor">Browser · WorkRamp — the one screen we own</span>
+        <h2>Consent — where all the designed states live</h2>
+        <p>Post-login, WorkRamp knows who the user is and what they're permitted. The mockup covers three outcomes of that check; the check itself, and one whole class of user, are still open.</p>
+      </div>
+      <div class="nodes">
+        <div class="stage-callout">
+          <strong>PRD discrepancy:</strong> §5.1's flow narrative goes straight from "user completes login" to "WorkRamp issues an authorization code" — <strong>the consent screen doesn't appear in the PRD at all.</strong> Doorkeeper renders one by default for untrusted apps, and our mockup designs it, but engineering has never been formally asked to build a <em>custom</em> consent view. That's an assumption to confirm with Jonathan before the mockup goes further.
+        </div>
+        <div class="node oq">
+          <div class="node-top"><span class="chip oq">Blocked · OQ3</span><h3>Role check → which consent state renders</h3><span class="ref">PRD §5.4</span></div>
+          <p>The real Doorkeeper scope is a single blanket <code>:workramp_mcp</code> — the mockup's scope card is <strong>role-derived display copy, not literal OAuth scopes</strong>. Whether the server can even differentiate the screen per role depends on OQ3 (one token with server-side role scoping vs. two token types). If OQ3 lands on two token types, the screen may need a "which access am I granting" choice, not just a display — a structural change, flagged in the Jira comment on 2 Jul.</p>
+        </div>
+        <div class="branches">
+          <div class="branch-label">The three designed outcomes</div>
+          <div class="node designed">
+            <div class="node-top"><span class="chip designed">Designed</span><h3>Admin consent</h3><span class="ref">Mockup · Admin</span></div>
+            <p>"Standing access to your entire organisation" — solid badge, six-row scope card, Authorize/Deny. <strong>One niggle:</strong> the copy says <em>entire organisation</em>, but PRD §5.2 says Pundit scopes a manager to their own team. For a scoped admin the heading over-claims.</p>
+          </div>
+          <div class="node designed">
+            <div class="node-top"><span class="chip designed">Designed</span><h3>Learner consent</h3><span class="ref">Mockup · Learner</span></div>
+            <p>"Your own training record" — outline badge, two-row scope card. Only worth building for launch if Phase 1 GTM includes learners — the Admin-only question is still unanswered on WORK-6823.</p>
+          </div>
+          <div class="node designed">
+            <div class="node-top"><span class="chip designed">Designed</span><h3>Blocked — no MCP access (E1)</h3><span class="ref">Mockup · Blocked</span></div>
+            <p>Designed dead-end with a real next step ("Email your admin", Setup&nbsp;&gt;&nbsp;Roles pointer) instead of an empty consent screen. Assumes a per-role MCP toggle exists in the product — <strong>which is itself OQ8-adjacent and unconfirmed</strong>.</p>
+          </div>
+          <div class="node designed">
+            <div class="node-top"><span class="chip designed">Designed · v2</span><h3>The in-between user — Manager state</h3><span class="ref">PRD §5.2</span><span class="ref">Mockup · Manager</span></div>
+            <p>Consent v2 added a Manager state ("standing access to everything you manage") with team-scoped rows. Still open: the copy must ultimately be <strong>generated from effective permissions</strong>, not fixed role labels — an Editor with named permissions fits none of the four fixed states (OQ3-dependent).</p>
+          </div>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>Deny → what does the user land back on?</h3></div>
+          <p>Deny returns <code>access_denied</code> to the client. The mockup handles the button press ("Nothing was granted. Taking you back to Claude…") — but what Claude then shows, and whether the user knows how to retry, is unowned. At minimum the Getting Started guide should cover "I clicked Deny by mistake".</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= STAGE 4 ================= -->
+  <div class="stage">
+    <div class="rail"><div class="stagenum">4</div></div>
+    <div>
+      <div class="stage-head">
+        <span class="actor">Browser → AI client</span>
+        <h2>The handoff back to Claude</h2>
+        <p>Authorize kicks off a redirect and a token exchange. The mockup designs the button's pending state; the moments after it belong to nobody yet.</p>
+      </div>
+      <div class="nodes">
+        <div class="node designed">
+          <div class="node-top"><span class="chip designed">Designed</span><h3>Authorize → pending → redirect</h3><span class="ref">Mockup · both states</span></div>
+          <p>Buttons disable immediately, spinner, "Connecting to Claude…" then "Redirecting you back to Claude…" — the double-submit fix from the critique. Solved; don't reopen.</p>
+        </div>
+        <div class="node specified">
+          <div class="node-top"><span class="chip specified">Specified</span><h3>Code-for-token exchange (PKCE)</h3><span class="ref">PRD §5.1 · step 5</span><span class="ref">PRD §5.3</span></div>
+          <p>The client exchanges the authorization code for a Bearer token; all API calls carry it from here. Invisible when it works. Desktop clients redirect to <code>localhost</code> (the Doorkeeper exception in §5.3); claude.ai web uses its hosted callback — <strong>two different-looking ends to the same journey</strong>.</p>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>The stranded tab — and the failed exchange</h3></div>
+          <p>After redirect, the user has a leftover browser tab and a Claude window they need to return to. Nobody owns a "you're connected — go back to Claude" moment. And if the exchange fails (client stopped listening, code expired), the user sees a raw localhost error with no recovery path.</p>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>First tool call — proving the connection worked</h3><span class="ref">PRD §10.1</span></div>
+          <p>The PRD's success metric is &lt;10 minutes install-to-first-meaningful-query. The last stretch of those 10 minutes — Claude asking permission for its first WorkRamp tool call, the user's first prompt that works — happens in the client and is only ours via the Getting Started guide. The guide should end with a copy-pasteable first prompt per persona.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= STAGE 5 ================= -->
+  <div class="stage">
+    <div class="rail"><div class="stagenum">5</div></div>
+    <div>
+      <div class="stage-head">
+        <span class="actor">Weeks and months later</span>
+        <h2>Life after connection</h2>
+        <p>The journey doesn't end at "connected". Two futures are already visible in the PRD's open questions, and one is a product behaviour nobody has traced to the user's screen.</p>
+      </div>
+      <div class="nodes">
+        <div class="node oq">
+          <div class="node-top"><span class="chip oq">Blocked · OQ4</span><h3>Token lifetime — one visit or a recurring moment?</h3></div>
+          <p>Doorkeeper currently issues 1-year tokens with no refresh. If OQ4 stays as-is, users see the consent screen roughly once a year and will have forgotten everything about it — the screen must work for someone with zero memory of the first time. If OQ4 moves to short-lived + refresh, reconnection becomes invisible and this stage mostly disappears.</p>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>Silent expiry — the year-later failure</h3></div>
+          <p>The token dies mid-conversation, a year after anyone thought about it. Claude reports a failed tool call; nothing tells the user "your WorkRamp connection expired — reconnect". The re-auth journey (a repeat of Stages 1–4) has no entry point designed anywhere.</p>
+        </div>
+        <div class="node gap">
+          <div class="node-top"><span class="chip gap">Gap</span><h3>Admin revocation</h3><span class="ref">PRD §6A · access_tokens</span></div>
+          <p>Admins can list and delete access tokens — via MCP itself, no less. What the revoked user experiences in Claude (and whether they can tell revocation from expiry from an outage) is undefined.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONSENT MATRIX ================= -->
+  <h2 class="section-title">Who sees which consent state</h2>
+  <p class="section-sub">The decision the server makes after login, per user type — the mockup covers three of the five rows.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>User arriving at consent</th><th>What they should see</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Super-admin</strong></td>
+          <td>Admin consent — org-wide copy</td>
+          <td><span class="chip designed">Designed</span></td>
+          <td>Copy is accurate for this user.</td>
+        </tr>
+        <tr>
+          <td><strong>Scoped admin / manager</strong></td>
+          <td>Manager consent — team-scoped copy (added in v2)</td>
+          <td><span class="chip designed">Designed · v2</span></td>
+          <td>Copy-generation rule for mixed permission sets still open (OQ3); "Manager" vs "Mentor" label needs a terminology ruling.</td>
+        </tr>
+        <tr>
+          <td><strong>Learner</strong></td>
+          <td>Learner consent — own-data copy</td>
+          <td><span class="chip designed">Designed</span></td>
+          <td>Only ships at launch if Phase 1 GTM includes learners — still unanswered on WORK-6823.</td>
+        </tr>
+        <tr>
+          <td><strong>User without MCP access enabled</strong></td>
+          <td>Blocked state (E1)</td>
+          <td><span class="chip designed">Designed</span></td>
+          <td>Assumes a per-role MCP toggle exists (Setup &gt; Roles) — unconfirmed with engineering.</td>
+        </tr>
+        <tr>
+          <td><strong>No account at this enterprise</strong></td>
+          <td>Fails upstream, at login (Stage 2)</td>
+          <td><span class="chip gap">Gap</span></td>
+          <td>Never reaches consent; sees a generic login failure with Claude still waiting.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ================= RESOLVED ================= -->
+  <h2 class="section-title">Already resolved — don't reopen</h2>
+  <p class="section-sub">Decisions the mockup has already worked through and validated against the earlier critique. Listed so flow discussions don't relitigate them.</p>
+  <ul class="resolved">
+    <li><strong>Tier named in the heading</strong> — not inferred from the length of the scope list.</li>
+    <li><strong>Badge weight escalates</strong> — solid fill for Admin, outline for Learner; brand colour, not danger.</li>
+    <li><strong>WorkRamp brand always shows</strong> — deliberately not themed per enterprise on this screen.</li>
+    <li><strong>Blocked is a designed state (E1)</strong> — with a real next step, not an empty consent screen.</li>
+    <li><strong>Double-submit fixed</strong> — buttons disable and show pending immediately on Authorize.</li>
+    <li><strong>Per-state tab titles</strong> — the orientation cue for screen reader users across the popup flow.</li>
+  </ul>
+
+  <!-- ================= AGENT SECOND PASS ================= -->
+  <h2 class="section-title">Second pass — WorkRamp User Flow Agent (N1–N8)</h2>
+  <p class="section-sub">The map above was re-run through the User Flow Agent from the WorkRamp Product &amp; Design Agent System, which maps every path, permission variant and failure mode methodically. It confirmed G1–G10 and surfaced eight genuinely new issues.</p>
+  <div class="nodes">
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N1</span><h3>No identity confirmation on consent</h3></div>
+      <p>The already-logged-in fast path inherits whatever browser session exists. The consent screen never shows <strong>who</strong> is granting (name, email, enterprise, role) and has no "Not you? Switch account" affordance — on a shared machine or multi-account browser, the wrong identity gets bound to a 1-year token invisibly. <strong>Direct change to the mockup.</strong></p>
+    </div>
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N6</span><h3>Silent consent-skip on re-authorization</h3></div>
+      <p>Doorkeeper's standard behaviour skips consent when a matching grant exists — so every connection after the first (second client, reinstall, post-expiry re-auth) mints a token with no screen shown. Users accumulate unnamed live tokens across clients with no visibility anywhere; combined with N1 this is also a quiet attack path on an unlocked machine.</p>
+    </div>
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N7</span><h3><code>access_tokens</code> tools contradict the permission model</h3></div>
+      <p>PRD §6A ships token list/create/delete as standard admin tools, but token management is super-admin-only in the product's permission model. <code>create</code> lets a conversation mint long-lived credentials outside the OAuth ceremony; <code>delete</code> can revoke the very token the conversation is running on, failing every later call in that chat with no designed message.</p>
+    </div>
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N2</span><h3>External Users are unaddressed</h3></div>
+      <p>The learner narrative implicitly assumes internal users (E1 points at ELC Setup&nbsp;&gt;&nbsp;Roles), but External Users (Academy/CLC) authenticate on an entirely separate surface. If one hits the authorize URL, the flow has no defined behaviour. The PRD should scope them out explicitly or the flow needs a variant.</p>
+    </div>
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N4</span><h3>Super Admin breaks the consent copy — and impersonation is unhandled</h3></div>
+      <p>"Your entire organisation" understates a Super Admin grant, which spans every customer enterprise. And if the flow runs during an instant-login impersonation session, whose token is minted and whose name do audit logs record?</p>
+    </div>
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N5</span><h3>Permission drift under a live token</h3></div>
+      <p>Pundit evaluates per call, so a token's effective scope silently tracks role changes for its full 1-year life: a promoted learner gains org-wide access under a consent that said "your data only"; a demoted admin can't tell "no data" from "no permission". Whether deactivation revokes tokens is unstated.</p>
+    </div>
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N3</span><h3>The MCP access gate doesn't exist yet</h3></div>
+      <p>The blocked state assumes a per-account enable in Setup&nbsp;&gt;&nbsp;Roles, but no such permission exists in the model — and nothing defines who grants it, whether it's bulk-grantable via Groups, where it's enforced, or how a blocked user learns their access was granted (currently: they must spontaneously retry).</p>
+    </div>
+    <div class="node gap">
+      <div class="node-top"><span class="chip gap">New · N8</span><h3>Redirect URIs are desktop-only</h3></div>
+      <p>§5.3 allowlists <code>http://localhost:*</code> for desktop clients only. claude.ai (web) and mobile need HTTPS callback URIs that are never specified — as written, the flow can only complete from desktop, contradicting the entry points the success metrics assume.</p>
+    </div>
+  </div>
+
+  <!-- ================= GAP REGISTER ================= -->
+  <h2 class="section-title">Gap register — what to work next</h2>
+  <p class="section-sub">Every amber and purple item, first pass (G) and agent pass (N), as one actionable list. "Confirm" items are questions for Jonathan/engineering; "Design" items are ours.</p>
+  <div class="tablewrap gapreg">
+    <table>
+      <thead><tr><th>ID</th><th>Gap</th><th>Next step</th><th>Owner</th><th>Blocked by</th></tr></thead>
+      <tbody>
+        <tr><td><span class="gid">G1</span></td><td>Tenant resolution before login</td><td>Ask engineering how the authorize URL identifies the enterprise; design the lookup step if one is needed</td><td><span class="owner">Confirm → Design</span></td><td>—</td></tr>
+        <tr><td><span class="gid">G2</span></td><td>Consent screen absent from PRD flow</td><td>Confirm with Jonathan that a custom Doorkeeper consent view is in engineering scope; add it to §5.1</td><td><span class="owner">Confirm</span></td><td>—</td></tr>
+        <tr><td><span class="gid">G3</span></td><td>Login-in-popup experience (both paths)</td><td>Audit the existing login page + IdP handoff at ~440px; design the "connecting Claude" context signal</td><td><span class="owner">Design</span></td><td>G1</td></tr>
+        <tr><td><span class="gid">G4</span></td><td>Forgot-password mid-flow dead end</td><td>Trace the reset round-trip; decide whether it returns to authorize or the guide covers the restart</td><td><span class="owner">Confirm → Design</span></td><td>—</td></tr>
+        <tr><td><span class="gid">G5</span></td><td>Login/IdP error states in the popup</td><td>Enumerate failure cases; design or accept platform defaults deliberately</td><td><span class="owner">Design</span></td><td>—</td></tr>
+        <tr><td><span class="gid">G6</span></td><td>Partial-permission consent copy</td><td><strong>Manager state added in v2</strong>; remaining: copy generated from effective permissions, not fixed role labels</td><td><span class="owner">Partial → Design</span></td><td><span class="ref">OQ3</span></td></tr>
+        <tr><td><span class="gid">G7</span></td><td>Deny → recovery path</td><td>Cover "denied by mistake" in the Getting Started guide; check what Claude shows on access_denied</td><td><span class="owner">Guide</span></td><td>—</td></tr>
+        <tr><td><span class="gid">G8</span></td><td>Post-redirect stranded tab + failed exchange</td><td>Design a "connected — return to Claude" terminal page and a recovery message for exchange failure</td><td><span class="owner">Design</span></td><td>—</td></tr>
+        <tr><td><span class="gid">G9</span></td><td>First-prompt moment (time-to-first-value)</td><td>End each guide track with a copy-pasteable first prompt per persona</td><td><span class="owner">Guide</span></td><td>—</td></tr>
+        <tr><td><span class="gid">G10</span></td><td>Expiry, reconnection, and revocation UX</td><td>Park until OQ4 resolves; then design the re-auth entry point and the revoked-vs-expired distinction</td><td><span class="owner">Design</span></td><td><span class="ref">OQ4</span></td></tr>
+        <tr><td><span class="gid">N1</span></td><td>No identity on consent screen</td><td><strong>Done in consent v2</strong> — identity row on every state; "Not you?" behaviour spec still open (N6)</td><td><span class="owner">Done → Confirm</span></td><td>—</td></tr>
+        <tr><td><span class="gid">N2</span></td><td>External Users unaddressed</td><td>Ask Jonathan to scope External/Academy users in or out of Phase 1 explicitly in the PRD</td><td><span class="owner">Confirm</span></td><td>—</td></tr>
+        <tr><td><span class="gid">N3</span></td><td>MCP access gate undefined</td><td>Define the permission (name, grantor, bulk grant, enforcement point) + grant-notification loop back to the blocked user</td><td><span class="owner">Confirm → Design</span></td><td><span class="ref">OQ8</span></td></tr>
+        <tr><td><span class="gid">N4</span></td><td>Super Admin scope + impersonation</td><td>Decide Super Admin consent copy; define token/audit behaviour during instant-login impersonation</td><td><span class="owner">Confirm</span></td><td>—</td></tr>
+        <tr><td><span class="gid">N5</span></td><td>Permission drift under a live token</td><td>Decide token behaviour on role change and deactivation (revoke vs drift); design any user-facing signal</td><td><span class="owner">Confirm</span></td><td><span class="ref">OQ3</span></td></tr>
+        <tr><td><span class="gid">N6</span></td><td>Silent consent-skip on re-auth</td><td>Decide whether repeat grants re-show consent; consider per-client token naming and a "connected clients" view</td><td><span class="owner">Confirm → Design</span></td><td>—</td></tr>
+        <tr><td><span class="gid">N7</span></td><td>access_tokens tools vs permission model</td><td>Reconcile §6A with super-admin-only token management; define self-revocation-mid-conversation behaviour</td><td><span class="owner">Confirm</span></td><td><span class="ref">OQ6</span></td></tr>
+        <tr><td><span class="gid">N8</span></td><td>Desktop-only redirect URIs</td><td>Specify HTTPS callback allowlist for claude.ai web and mobile clients in §5.3</td><td><span class="owner">Confirm</span></td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    Mapped 8 July 2026 against PRD v. June 2026 (§5 Authentication Design, §6 Tool Catalogue, §10 Success Metrics, §11 Open Questions) and the three-state consent mockup, then verified through the WorkRamp User Flow Agent (Product &amp; Design Agent System), which contributed findings N1–N8. Companion to the <a href="#consent" target="_blank" rel="noopener">consent screen mockup</a> — same status language, same project. Statuses will drift as OQ3/OQ4 resolve; treat the gap register as the living part.
+  </footer>
+
+</div>
+
+</body>
+</html>
